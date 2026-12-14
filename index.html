@@ -893,7 +893,8 @@
     kimpEl.setAttribute("aria-label", "김치프리미엄 " + (pct > 0 ? "+" : "") + pct.toFixed(2) + "퍼센트. 눌러서 자세히 보기");
     var src = k.source ? " · " + k.source : "";
     if (k.stale) src += " · 저장값";
-    kimpMoreEl.textContent = bits.length
+    var hasParts = !!(k.btc_krw && k.btc_usd && k.usdkrw);
+    kimpMoreEl.textContent = hasParts
       ? "업비트 " + fmtWonFull(k.btc_krw) + " ÷ (글로벌 " + fmtUsd(k.btc_usd) + " × 환율 " + fmtFx(k.usdkrw) + ")" + src
       : "김프 계산 근거를 못 받았어요";
   }
