@@ -893,6 +893,17 @@
     });
   }
 
+  // 429(요청 몰림)·일시 장애는 한 번만 쉬었다 다시 시도한다.
+  function fetchJSONRetry(url) {
+    return fetchJSON(url).catch(function (err) {
+      var code = err && err.status;
+      if (code === 429 || code === 500 || code === 502 || code === 503) {
+        return delay(1600).then(function () { return fetchJSON(url); });
+      }
+      throw err;
+    });
+  }
+
   /* ── 종목 목록 ──────────────────────────── */
   function readSavedMarkets() {
     try {
@@ -906,7 +917,7 @@
     }
   }
   function fetchMarkets() {
-    return fetchJSON(MARKETS_URL).then(function (rows) {
+    return fetchJSONRetry(MARKETS_URL).then(function (rows) {
       var out = [];
       for (var i = 0; i < rows.length; i++) {
         var item = rows[i] || {};
@@ -945,12 +956,7 @@
 
   /* ── 시세 ───────────────────────────────── */
   function fetchTicker(query) {
-    return fetchJSON(TICKER_URL + query).catch(function (err) {
-      if (err && err.status === 429) {
-        return delay(1500).then(function () { return fetchJSON(TICKER_URL + query); });
-      }
-      throw err;
-    });
+    return fetchJSONRetry(TICKER_URL + query);
   }
 
   function orderOf(list) {
@@ -1041,6 +1047,17 @@
     stampEl.textContent = m ? m[1] + " 갱신" : "방금 갱신";
   }
 
+  var autoRetry = 0;
+  var retryTimer = null;
+  function scheduleRetry() {
+    if (retryTimer || autoRetry >= 2) return;
+    autoRetry++;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      pull(false);
+    }, 6000);
+  }
+
   function pull(manual) {
     if (busy) return;
     busy = true;
@@ -1050,6 +1067,7 @@
       document.body.classList.remove("busy");
     };
     collect().then(function (result) {
+      autoRetry = 0;
       applyCoins(result.coins, !manual && editing());
       store.set(CACHE_KEY, JSON.stringify({ stamp: result.stamp, coins: result.coins }));
       setStamp(result.stamp, false);
@@ -1063,13 +1081,17 @@
       if (coins.length === 0) {
         document.body.classList.remove("offline");
         stampEl.textContent = "시세를 못 받았어요";
+        scheduleRetry();
       } else {
         setStamp(null, true);
       }
     }).then(done, done);
   }
 
-  refreshBtn.addEventListener("click", function () { pull(true); });
+  refreshBtn.addEventListener("click", function () {
+    autoRetry = 0;
+    pull(true);
+  });
 
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) pull(false);
