@@ -292,8 +292,11 @@
     font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
     font-size:13px;font-weight:700;letter-spacing:.02em;
   }
-  .tg{display:none;margin-left:4px;font-size:9px;vertical-align:1px}
-  .row[data-has-target="1"] .tg{display:inline}
+  .tg{
+    display:none;width:5px;height:5px;border-radius:99px;background:var(--star);
+    margin-left:5px;vertical-align:2px;
+  }
+  .row[data-has-target="1"] .tg{display:inline-block}
   .name{
     font-size:11.5px;color:var(--muted);letter-spacing:-.02em;
     margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -888,13 +891,11 @@
     kimpValEl.textContent = (pct > 0 ? "+" : "") + pct.toFixed(2) + "%";
     kimpValEl.className = "kimp-val " + (pct > 0 ? "up" : (pct < 0 ? "down" : "even"));
     kimpEl.setAttribute("aria-label", "김치프리미엄 " + (pct > 0 ? "+" : "") + pct.toFixed(2) + "퍼센트. 눌러서 자세히 보기");
-    var bits = [];
-    if (k.btc_krw) bits.push("업비트 " + fmtWonFull(k.btc_krw));
-    if (k.btc_usd) bits.push("글로벌 " + fmtUsd(k.btc_usd));
-    if (k.usdkrw) bits.push("환율 " + fmtFx(k.usdkrw));
     var src = k.source ? " · " + k.source : "";
     if (k.stale) src += " · 저장값";
-    kimpMoreEl.textContent = bits.length ? bits.join(" × ") + src : "김프 계산 근거를 못 받았어요";
+    kimpMoreEl.textContent = bits.length
+      ? "업비트 " + fmtWonFull(k.btc_krw) + " ÷ (글로벌 " + fmtUsd(k.btc_usd) + " × 환율 " + fmtFx(k.usdkrw) + ")" + src
+      : "김프 계산 근거를 못 받았어요";
   }
   kimpEl.addEventListener("click", function () {
     var open = kimpEl.getAttribute("aria-expanded") !== "true";
@@ -984,7 +985,7 @@
       '<div class="rowhead">' +
         '<button class="rowbtn" type="button" aria-expanded="false" aria-label="' + c.name + ' 상세 보기">' +
           '<span class="id">' +
-            '<span class="sym">' + c.symbol + '<span class="tg">🎯</span></span>' +
+            '<span class="sym">' + c.symbol + '<span class="tg" aria-hidden="true"></span></span>' +
             '<span class="name"><span class="nm">' + c.name + '</span><span class="vol">—</span></span>' +
           '</span>' +
           '<span class="quote">' +
@@ -1806,6 +1807,10 @@
   }
 
   function fetchBtcKrw() {
+    // 이미 받아 둔 시세의 BTC 값을 쓰면 업뷰트 요청을 한 번 아끼고 금프가 현재가와 맞아떨어진다.
+    var saved = coinBySym["BTC"];
+    var known = saved ? num(saved.price) : null;
+    if (known) return Promise.resolve(known);
     return fetchJSONRetry(TICKER_URL + "KRW-BTC").then(function (rows) {
       var t = rows && rows[0];
       var v = t ? num(t.trade_price) : null;
@@ -1883,17 +1888,19 @@
       busy = false;
       document.body.classList.remove("busy");
     };
-    refreshKimchi();
     collect().then(function (result) {
       autoRetry = 0;
       applyCoins(result.coins, !manual && editing());
       store.set(CACHE_KEY, JSON.stringify({ stamp: result.stamp, coins: result.coins }));
       setStamp(result.stamp, false);
+      // 시세를 그린 뒤에 김프를 맞춘다 (방금 받은 BTC 원화가를 그대로 쓴다).
+      refreshKimchi();
     }).catch(function () {
       var cached = readCacheCoins();
       if (coins.length === 0 && cached) {
         applyCoins(cached.coins);
         setStamp(cached.stamp, true);
+        refreshKimchi();
         return;
       }
       if (coins.length === 0) {
@@ -1903,6 +1910,7 @@
       } else {
         setStamp(null, true);
       }
+      refreshKimchi();
     }).then(done, done);
   }
 
