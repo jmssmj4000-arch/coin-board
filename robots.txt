@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Google, Naver(Yeti), Bing 등의 검색 로봇이 모든 페이지를 수집할 수 있습니다.
+Sitemap: https://jmssmj4000-arch.github.io/coin-board/sitemap.xml
