@@ -788,6 +788,7 @@
   var calcOutEl = document.getElementById("calcOut");
   var calcClearEl = document.getElementById("calcClear");
   var calcFillEl = document.getElementById("calcFill");
+  var currentCalcSym = "";
 
   var nodes = {};       // symbol -> {row, ...}  (한 번 만들고 계속 재사용)
   var coins = [];       // 최신 시세 (서버가 고정 순서로 내려준다)
@@ -819,6 +820,16 @@
     var s = String(Math.round(n));
     return s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
+  function trimZero(s) { return s.replace(/0+$/, "").replace(/\.$/, ""); }
+  /* price/qty input text: keeps decimals (up to 6 places), trims trailing zeros, adds thousands commas */
+  function fmtInputNum(v) {
+    if (v === null || v === undefined || isNaN(v)) return "";
+    var neg = v < 0;
+    var s = Math.abs(v).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+    var parts = s.split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-" : "") + parts.join(".");
+  }
   function fmtPrice(v) {
     if (v === null || v === undefined || isNaN(v)) return "—";
     if (v >= 1000) return group(v);
@@ -835,9 +846,9 @@
   }
   function fmtVol(v) {
     if (v === null || v === undefined || isNaN(v)) return "—";
-    if (v >= 1e12) return (v / 1e12).toFixed(1) + "조";
-    if (v >= 1e8) return group(v / 1e8) + "억";
-    if (v >= 1e4) return group(v / 1e4) + "만";
+    if (v >= 1e12) return trimZero((v / 1e12).toFixed(1)) + "조";
+    if (v >= 1e8) return trimZero((v / 1e8).toFixed(1)) + "억";
+    if (v >= 1e4) return trimZero((v / 1e4).toFixed(1)) + "만";
     return group(v);
   }
   function dirOf(c) {
@@ -858,7 +869,7 @@
   }
   function fmtWon(v) {
     if (v === null || v === undefined || isNaN(v)) return "—";
-    if (Math.abs(v) >= 1e8) return group(v / 1e8) + "억";
+    if (Math.abs(v) >= 1e8) return trimZero((v / 1e8).toFixed(2)) + "억";
     return group(v) + "원";
   }
   function fmtWonFull(v) {
@@ -1077,7 +1088,7 @@
     var note = store.get("note:" + c.symbol);
     if (note) input.value = note;
     var target = readTarget(c.symbol);
-    if (target) tinput.value = group(target);
+    if (target) tinput.value = fmtInputNum(target);
 
     // 펼치기 / 접기
     btn.addEventListener("click", function () {
@@ -1116,11 +1127,11 @@
     function saveTarget() {
       if (tTimer) { clearTimeout(tTimer); tTimer = null; }
       var v = parseNum(tinput.value);
-      if (v !== null && v > 0) tinput.value = group(v);
+      if (v !== null && v > 0) tinput.value = fmtInputNum(v);
       writeTarget(c.symbol, v);
       targetChip(node, node.cp);
       if (calcCoinEl && calcCoinEl.value === c.symbol) {
-        calcTargetEl.value = (v && v > 0) ? group(v) : "";
+        calcTargetEl.value = (v && v > 0) ? fmtInputNum(v) : "";
         paintCalc();
       }
     }
@@ -1351,7 +1362,8 @@
     coinOptionsBuilt = coins.length > 0;
     if (prev && coinBySym[prev]) { calcCoinEl.value = prev; }
     else if (coins.length) { calcCoinEl.value = coins[0].symbol; }
-    loadCalc(calcCoinEl.value);
+    currentCalcSym = calcCoinEl.value;
+    loadCalc(currentCalcSym);
   }
 
   function readCalc(sym) {
@@ -1373,19 +1385,19 @@
 
   function loadCalc(sym) {
     var saved = readCalc(sym) || {};
-    calcAvgEl.value = saved.avg ? group(saved.avg) : "";
+    calcAvgEl.value = saved.avg ? fmtInputNum(saved.avg) : "";
     calcQtyEl.value = saved.qty ? fmtQty(saved.qty) : "";
-    calcAddPriceEl.value = saved.addPrice ? group(saved.addPrice) : "";
-    calcAddAmtEl.value = saved.addAmt ? group(saved.addAmt) : "";
+    calcAddPriceEl.value = saved.addPrice ? fmtInputNum(saved.addPrice) : "";
+    calcAddAmtEl.value = saved.addAmt ? fmtInputNum(saved.addAmt) : "";
     var t = readTarget(sym);
-    calcTargetEl.value = t ? group(t) : "";
+    calcTargetEl.value = t ? fmtInputNum(t) : "";
     paintCalc();
   }
 
   var calcTimer = null;
-  function saveCalcNow() {
+  function saveCalcNow(symArg) {
     if (calcTimer) { clearTimeout(calcTimer); calcTimer = null; }
-    var sym = calcCoinEl.value;
+    var sym = symArg || currentCalcSym || calcCoinEl.value;
     if (!sym) return;
     var avg = parseNum(calcAvgEl.value);
     var qty = parseNum(calcQtyEl.value);
@@ -1401,7 +1413,7 @@
     writeTarget(sym, t);
     var n = nodes[sym];
     if (n) {
-      n.tinput.value = (t && t > 0) ? group(t) : "";
+      n.tinput.value = (t && t > 0) ? fmtInputNum(t) : "";
       targetChip(n, n.cp);
     }
   }
@@ -1482,7 +1494,7 @@
       var v = parseNum(el.value);
       if (v !== null) {
         if (el === calcQtyEl) el.value = fmtQty(v);
-        else el.value = group(v);
+        else el.value = fmtInputNum(v);
       }
       saveCalcNow();
     });
@@ -1494,9 +1506,11 @@
 
   calcCoinEl.addEventListener("change", function () {
     if (calcTimer) { clearTimeout(calcTimer); calcTimer = null; }
-    saveCalcNow();
-    session.set("coinboard:calc", calcCoinEl.value);
-    loadCalc(calcCoinEl.value);
+    var prevSym = currentCalcSym || calcCoinEl.value;
+    saveCalcNow(prevSym);
+    currentCalcSym = calcCoinEl.value;
+    session.set("coinboard:calc", currentCalcSym);
+    loadCalc(currentCalcSym);
   });
 
   calcClearEl.addEventListener("click", function () {
@@ -1512,7 +1526,7 @@
   calcFillEl.addEventListener("click", function () {
     var c = coinBySym[calcCoinEl.value];
     if (!c || num(c.price) === null) return;
-    var p = String(Math.round(c.price));
+    var p = fmtInputNum(c.price);
     if (!parseNum(calcAvgEl.value)) calcAvgEl.value = p;
     if (!parseNum(calcAddPriceEl.value)) calcAddPriceEl.value = p;
     paintCalc();
@@ -1522,9 +1536,14 @@
   function openSheet(sym) {
     if (!coinOptionsBuilt && coins.length) buildCoinOptions();
     if (sym && coinBySym[sym]) {
-      calcCoinEl.value = sym;
-      session.set("coinboard:calc", sym);
-      loadCalc(sym);
+      if (sym !== currentCalcSym) {
+        if (calcTimer) { clearTimeout(calcTimer); calcTimer = null; }
+        if (currentCalcSym) saveCalcNow(currentCalcSym);
+        calcCoinEl.value = sym;
+        currentCalcSym = sym;
+        session.set("coinboard:calc", sym);
+        loadCalc(sym);
+      }
     } else if (!calcAvgEl.value && !calcQtyEl.value) {
       loadCalc(calcCoinEl.value);
     } else {
