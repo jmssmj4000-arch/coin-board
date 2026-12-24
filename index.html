@@ -706,7 +706,7 @@
     <div class="ctlrow">
       <div class="sorts" role="group" aria-label="정렬 기준">
         <button class="sort" type="button" data-sort="vol" aria-pressed="true">거래대금순</button>
-        <button class="sort" type="button" data-sort="chg" aria-pressed="false">등락률순</button>
+        <button class="sort" type="button" data-sort="chg" aria-pressed="false" title="전일 종가 대비 등락률순">등락률순</button>
         <button class="sort" type="button" data-sort="base" aria-pressed="false">기본순</button>
       </div>
       <span class="count" id="count">—</span>
@@ -716,7 +716,7 @@
   <main class="list" id="list"></main>
   <p class="empty" id="emptyWatch" hidden><b>아직 담은 관심 코인이 없어요.</b><br>코인 오른쪽 ☆를 누르면 여기에 모입니다.</p>
   <p class="empty" id="emptySearch" hidden><b>검색 결과가 없어요.</b><br><span id="emptyTerm"></span> 대신 심볼로 찾아보세요. 예: BTC, SOL, PEPE</p>
-  <p class="tail">업비트 KRW 전 종목 시세 · 참고용</p>
+  <p class="tail">업비트 KRW 전 종목 시세 · 당일 고가/저가·등락률(전일 종가 대비) · 참고용</p>
 </div>
 
 <div class="backdrop" id="backdrop"></div>
@@ -1022,7 +1022,7 @@
           '</span>' +
           '<span class="quote">' +
             '<span class="price"><span class="num">—</span><span class="won">원</span></span>' +
-            '<span class="chg even">—</span>' +
+            '<span class="chg even" title="전일 종가 대비 등락률">—</span>' +
           '</span>' +
           '<span class="range">' +
             '<span class="track"><span class="fill"></span><span class="mark"></span></span>' +
@@ -1034,8 +1034,8 @@
       '<div class="detailwrap">' +
         '<div class="detail">' +
           '<div class="stats">' +
-            '<div class="stat"><span class="k">24시간 고가</span><span class="v stat-hi">—</span></div>' +
-            '<div class="stat"><span class="k">24시간 저가</span><span class="v stat-lo">—</span></div>' +
+            '<div class="stat"><span class="k">당일 고가</span><span class="v stat-hi">—</span></div>' +
+            '<div class="stat"><span class="k">당일 저가</span><span class="v stat-lo">—</span></div>' +
             '<div class="stat"><span class="k">24시간 거래대금</span><span class="v stat-vol">—</span></div>' +
           '</div>' +
           '<div class="target">' +
@@ -1168,6 +1168,7 @@
 
     n.chg.textContent = fmtRate(c.change_rate);
     n.chg.className = "chg " + dir;
+    n.chg.title = "전일 종가 대비 등락률";
 
     var price = c.price, hi = c.high, lo = c.low;
     if (price !== null && hi !== null && lo !== null && hi > lo) {
